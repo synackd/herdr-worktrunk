@@ -640,5 +640,103 @@
     "config": {
       "label_format": "{branch} {nope}"
     }
+  },
+  {
+    "branch": "feature/login",
+    "repo": "my repo",
+    "selection": "https://github.example.com/o/r/pull/7",
+    "pr": "",
+    "expected": "#7 feature/login",
+    "warning": false,
+    "config": {
+      "label_preset": "pr-first"
+    }
+  },
+  {
+    "branch": "feature/login",
+    "repo": "my repo",
+    "selection": "https://github.example.com/o/r/pull/7",
+    "pr": "",
+    "expected": "feature/login (https://github.example.com/o/r/pull/7)",
+    "warning": false,
+    "config": {}
+  },
+  {
+    "branch": "feature/login",
+    "repo": "my repo",
+    "selection": "mr:5",
+    "pr": "",
+    "expected": "feature/login (mr:5)",
+    "warning": false,
+    "config": {
+      "label_preset": "default"
+    }
+  },
+  {
+    "branch": "feature/login",
+    "repo": "my repo",
+    "selection": "mr:5",
+    "pr": "",
+    "expected": "feature/login (mr:5)",
+    "warning": false,
+    "config": {
+      "label_preset": "pr-first"
+    }
+  },
+  {
+    "branch": "feature/login",
+    "repo": "my repo",
+    "selection": "mr:5",
+    "pr": "",
+    "expected": "feature/login (mr:5)",
+    "warning": false,
+    "config": {
+      "label_preset": "branch-first"
+    }
+  },
+  {
+    "branch": "feature/login",
+    "repo": "my repo",
+    "selection": "mr:5",
+    "pr": "",
+    "expected": "feature/login (mr:5)",
+    "warning": false,
+    "config": {
+      "label_preset": "pr-only"
+    }
+  },
+  {
+    "branch": "feature/login",
+    "repo": "my repo",
+    "selection": "https://gitlab.com/g/sub/r/-/merge_requests/9",
+    "pr": "",
+    "expected": "feature/login (https://gitlab.com/g/sub/r/-/merge_requests/9)",
+    "warning": false,
+    "config": {
+      "label_preset": "pr-first"
+    }
+  },
+  {
+    "branch": "feature/login",
+    "repo": "my repo",
+    "selection": "mr:5",
+    "pr": "",
+    "expected": "feature/login",
+    "warning": false,
+    "config": {
+      "label_preset": "branch-only"
+    }
+  },
+  {
+    "branch": "feature/login",
+    "repo": "my repo",
+    "selection": "mr:5",
+    "pr": "",
+    "expected": "mr:5 feature/login",
+    "warning": false,
+    "config": {
+      "label_preset": "pr-first",
+      "label_format": "{selection} {branch}"
+    }
   }
 ]

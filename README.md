@@ -131,7 +131,10 @@ such as `\"`, `\\`, `\u2603`, and `\U0001F680`; literal strings keep backslashes
 as written. Invalid escapes, and control characters other than tab, warn and
 fall back to the original label.
 
-Both `pr:123` and GitHub PR URLs supply PR metadata. The plugin remembers that
+Both `pr:123` and PR URLs, including GitHub Enterprise ones, supply PR metadata.
+GitLab merge requests (`mr:5` or an MR URL) do not: `#5` names an issue there, so
+the `pr-first`, `branch-first` and `pr-only` presets label them
+`feature/login (mr:5)`. The plugin remembers that
 number for the checkout's branch, so picking the branch later keeps its PR
 format. It does not query GitHub for branch associations. State is stored in
 `herdr-worktrunk-label` inside the linked worktree's Git metadata directory;

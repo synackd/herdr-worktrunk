@@ -203,9 +203,15 @@ worktrunk_hold_pane() {
 
 # PR lookup is deliberately local: opening a workspace never needs network/auth.
 worktrunk_pr_number() {
-  if [[ $1 =~ ^pr:([0-9]+)$ || $1 =~ ^https://github\.com/[^/]+/[^/]+/pull/([0-9]+)([/#?].*)?$ ]]; then
+  if [[ $1 =~ ^pr:([0-9]+)$ || $1 =~ ^https?://[^/]+/[^/]+/[^/]+/pull/([0-9]+)([/#?].*)?$ ]]; then
     printf '%s' "${BASH_REMATCH[1]}"
   fi
+}
+
+# True when NAME is a GitLab merge request. Its number is not a PR number: GitLab
+# writes !N, and #N there names an issue.
+worktrunk_is_merge_request() {
+  [[ $1 =~ ^mr:[0-9]+$ || $1 =~ ^https?://[^/]+/.+/-/merge_requests/[0-9]+([/#?].*)?$ ]]
 }
 
 # Single-pass substitution: placeholder-like text in a value is never expanded.
@@ -246,6 +252,10 @@ worktrunk_switch_label() {
     else
       worktrunk_default_label "$branch" "$name"
     fi
+    return
+  elif [[ -z $pr && $preset != branch-only ]] && worktrunk_is_merge_request "$name"; then
+    # The PR presets have no MR form; keep the identifier rather than drop it.
+    worktrunk_default_label "$branch" "$name"
     return
   fi
   rest=$format

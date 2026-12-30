@@ -182,10 +182,17 @@ function Resolve-WorktrunkBinOrExit {
 
 function Get-WorktrunkPrNumber([string]$Name) {
   if ($Name -cmatch '^pr:([0-9]+)$' -or
-      $Name -cmatch '^https://github\.com/[^/]+/[^/]+/pull/([0-9]+)([/#?].*)?$') {
+      $Name -cmatch '^https?://[^/]+/[^/]+/[^/]+/pull/([0-9]+)([/#?].*)?$') {
     return $Matches[1]
   }
   return ''
+}
+
+# True when NAME is a GitLab merge request. Its number is not a PR number: GitLab
+# writes !N, and #N there names an issue.
+function Test-WorktrunkMergeRequest([string]$Name) {
+  return $Name -cmatch '^mr:[0-9]+$' -or
+    $Name -cmatch '^https?://[^/]+/.+/-/merge_requests/[0-9]+([/#?].*)?$'
 }
 
 function Get-WorktrunkDefaultLabel([string]$Branch, [string]$Name) {
@@ -222,6 +229,9 @@ function Get-WorktrunkSwitchLabel([string]$Branch, [string]$Name, [string]$Repo 
     if ($Pr -and ($presetConfigured -or $Name -ceq $Branch)) {
       return Get-WorktrunkDefaultLabel $Branch ('pr:' + $Pr)
     }
+    return Get-WorktrunkDefaultLabel $Branch $Name
+  } elseif (-not $Pr -and $preset -cne 'branch-only' -and (Test-WorktrunkMergeRequest $Name)) {
+    # The PR presets have no MR form; keep the identifier rather than drop it.
     return Get-WorktrunkDefaultLabel $Branch $Name
   }
   $values = @{ branch = $Branch; selection = $Name; repo = $Repo }
