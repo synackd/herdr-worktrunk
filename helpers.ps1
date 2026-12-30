@@ -295,17 +295,20 @@ function Get-WorktrunkPreparedLabel([string]$Path, [string]$Branch, [string]$Nam
   }
 }
 
+# Remember the PR for Branch. The file exists only while there is a PR to remember,
+# and is replaced whole so a failed write can't pair one branch with another's PR.
 function Save-WorktrunkLabel($State, [string]$Branch) {
   if (-not $State.File) { return }
-  # PowerShell 5.1 drops empty native arguments.
-  git config --file $State.File --unset-all label.branch 2>$null
-  if ($Branch) { git config --file $State.File label.branch (ConvertTo-WorktrunkNativeText $Branch) } else { $global:LASTEXITCODE = 0 }
-  if ($LASTEXITCODE -ne 0) { Write-WtWarning 'could not save worktrunk label metadata'; return }
-  git config --file $State.File --unset-all label.pr 2>$null
-  if ($State.Pr) { git config --file $State.File label.pr $State.Pr }
-  if ($LASTEXITCODE -ne 0 -and $State.Pr) {
-    Write-WtWarning 'could not save worktrunk label metadata'
+  Remove-Item -LiteralPath $State.File -Force -ErrorAction SilentlyContinue
+  if (-not $Branch -or -not $State.Pr) { return }
+  # $LASTEXITCODE covers only the last call, so check each write.
+  git config --file $State.File label.branch (ConvertTo-WorktrunkNativeText $Branch)
+  $saved = $LASTEXITCODE -eq 0
+  if ($saved) {
+    git config --file $State.File label.pr $State.Pr
+    $saved = $LASTEXITCODE -eq 0
   }
+  if (-not $saved) { Write-WtWarning 'could not save worktrunk label metadata' }
 }
 
 # Windows PowerShell 5.1's native argv builder removes embedded double quotes.

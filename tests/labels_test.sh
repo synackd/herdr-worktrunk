@@ -47,9 +47,20 @@ printf 'label_preset = "pr-first"\n' > "$tmp/config.toml"
 worktrunk_prepare_label "$tmp/checkout" feature/login feature/login repo
 assert_eq '#123 feature/login' "$WORKTRUNK_LABEL"
 worktrunk_save_label feature/login
+# A write that fails (here on git's lock file) is reported.
+state_file=$WORKTRUNK_STATE
+: > "$state_file.lock"
+warning=$(worktrunk_save_label feature/login 2>&1)
+[[ $warning == *'could not save'* ]] || { echo 'missing save warning' >&2; exit 1; }
+rm -f "$state_file.lock"
+worktrunk_save_label feature/login
+[[ -e $state_file ]] || { echo 'missing label state' >&2; exit 1; }
 worktrunk_prepare_label "$tmp/checkout" different different repo
 assert_eq '' "$WORKTRUNK_PR"
 assert_eq different "$WORKTRUNK_LABEL"
+# With no PR there is nothing to remember.
+worktrunk_save_label different
+[[ ! -e $state_file ]] || { echo 'unexpected label state without a PR' >&2; exit 1; }
 worktrunk_prepare_label "$tmp/repo" main main repo
 assert_eq '' "$WORKTRUNK_PR"
 assert_eq '' "$WORKTRUNK_STATE"

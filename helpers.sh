@@ -327,8 +327,12 @@ worktrunk_prepare_label() {
   WORKTRUNK_LABEL=$(worktrunk_switch_label "$branch" "$name" "$repo" "$WORKTRUNK_PR" "$herdr")
 }
 
+# Remember the PR for BRANCH. The file exists only while there is a PR to remember,
+# and is replaced whole so a failed write can't pair one branch with another's PR.
 worktrunk_save_label() {
   [[ -n $WORKTRUNK_STATE ]] || return 0
+  rm -f -- "$WORKTRUNK_STATE"
+  [[ -n $1 && -n $WORKTRUNK_PR ]] || return 0
   if ! {
     git config --file "$WORKTRUNK_STATE" label.branch "$1" &&
     git config --file "$WORKTRUNK_STATE" label.pr "$WORKTRUNK_PR"

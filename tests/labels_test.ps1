@@ -42,8 +42,25 @@ try {
   $state = Get-WorktrunkPreparedLabel $checkout feature/login feature/login repo
   Assert-Equal '#123 feature/login' $state.Label
   Save-WorktrunkLabel $state feature/login
+  # A write that fails (here on git's lock file) is reported.
+  $lock = $state.File + '.lock'
+  Set-Content -LiteralPath $lock -Value ''
+  $writer = New-Object IO.StringWriter
+  $previous = [Console]::Error
+  $ErrorActionPreference = 'Continue'   # git reports the lock on stderr
+  try {
+    [Console]::SetError($writer)
+    Save-WorktrunkLabel $state feature/login 2>$null
+  } finally { [Console]::SetError($previous); $ErrorActionPreference = 'Stop' }
+  Assert-Equal $true $writer.ToString().Contains('could not save')
+  Remove-Item -LiteralPath $lock
+  Save-WorktrunkLabel $state feature/login
+  Assert-Equal $true (Test-Path -LiteralPath $state.File)
   $state = Get-WorktrunkPreparedLabel $checkout different different repo
   Assert-Equal '' $state.Pr
+  # With no PR there is nothing to remember.
+  Save-WorktrunkLabel $state different
+  Assert-Equal $false (Test-Path -LiteralPath $state.File)
   $state = Get-WorktrunkPreparedLabel $repo main main repo
   Assert-Equal '' $state.Pr
   Assert-Equal '' $state.File
