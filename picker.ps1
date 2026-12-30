@@ -138,8 +138,8 @@ if ($openMode -eq 'tab') {
     Start-Sleep -Seconds 2
     exit 1
   }
-  $tabEnv = @()
-  if ($env:HERDR_PLUGIN_CONFIG_DIR) { $tabEnv = @('--env', "HERDR_PLUGIN_CONFIG_DIR=$env:HERDR_PLUGIN_CONFIG_DIR") }
+  $tabEnv = @('--env', "WT_PICKER_NAME=$name")
+  if ($env:HERDR_PLUGIN_CONFIG_DIR) { $tabEnv += @('--env', "HERDR_PLUGIN_CONFIG_DIR=$env:HERDR_PLUGIN_CONFIG_DIR") }
   $tabJson = & $herdr tab create --workspace $env:HERDR_WORKSPACE_ID --cwd (Get-WtCurrentPath) --label $name `
     @tabEnv --focus | Out-String
   $rootPane = $null
@@ -173,12 +173,18 @@ if ($openMode -eq 'tab') {
   # run a .ps1 in-process. The command must contain no double quotes: Windows
   # PowerShell does not escape embedded quotes when it builds a native command
   # line, so herdr would receive it split into several argv elements.
+  # The picked name reaches the relabel through WT_PICKER_NAME: as an argument, a
+  # name starting with - would be read as a parameter. wt's JSON is cut out of
+  # whatever surrounds it, and the relabel runs even when there is no path to
+  # move to; -NoSave then keeps the PR from being remembered for the branch the
+  # tab started on.
   $qRelabel = "'" + ((Join-Path $pluginRoot 'tab-relabel.ps1') -replace "'", "''") + "'"
   $wtCmd = "`$json = & $qWt switch $switchArgs --no-cd --format=json; " +
     "if (`$LASTEXITCODE -eq 0) { " +
-    "try { `$r = ConvertFrom-Json -InputObject ([string]::Join([Environment]::NewLine, @(`$json))); " +
-    "if (`$r.path) { Set-Location -LiteralPath `$r.path; " +
-    "& powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $qRelabel $qHerdr $qTabId $qName } } catch {} }"
+    "`$noSave = @('-NoSave'); " +
+    "try { `$r = ConvertFrom-Json -InputObject ([string]::Join([Environment]::NewLine, @(`$json)) -replace '(?s)^[^{]*|[^}]*`$', ''); " +
+    "if (`$r.path) { Set-Location -LiteralPath `$r.path -ErrorAction Stop; `$noSave = @() } } catch {}; " +
+    "& powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $qRelabel $qHerdr $qTabId @noSave }"
 
   # pane run sends the command to the tab's interactive shell; the terminal
   # buffers it until the shell finishes loading.

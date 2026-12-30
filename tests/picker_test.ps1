@@ -249,7 +249,9 @@ try {
   Assert-Contains "HERDR_PLUGIN_CONFIG_DIR=$configDir" (Get-HerdrArgs) 'tab create argv'
   Assert-Contains ("& powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File '" +
     (Join-Path $repoRoot 'tab-relabel.ps1') + "'") (Get-HerdrArgs) 'pane run line'
-  Assert-Contains "'t5' 'optimize-stripe'" (Get-HerdrArgs) 'pane run line'
+  # The name travels by environment, where a leading - is not a parameter.
+  Assert-Contains 'WT_PICKER_NAME=optimize-stripe' (Get-HerdrArgs) 'tab create argv'
+  Assert-Contains "'t5' @noSave" (Get-HerdrArgs) 'pane run line'
   Set-Content -LiteralPath $configFile -Value $null
 
   # A created worktree opens its workspace without waiting.

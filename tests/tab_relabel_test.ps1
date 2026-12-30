@@ -49,13 +49,13 @@ try {
   $herdr = Join-Path $stubDir 'herdr.cmd'
   $configFile = Join-Path $configDir 'config.toml'
 
-  # Run the relabel from DIR with ARGS (herdr and the tab id come first unless
-  # -Raw), exposing its exit code.
+  # Run the relabel from DIR for the picked NAME plus any EXTRA arguments,
+  # exposing its exit code.
   $script:relabelExit = 0
-  function Invoke-Relabel([string]$Dir, [string[]]$Arguments, [switch]$Raw) {
+  function Invoke-Relabel([string]$Dir, [string]$Name, [string[]]$Extra = @()) {
     Remove-Item (Join-Path $stubDir 'herdr.args'), (Join-Path $stubDir 'herdr.list') -ErrorAction SilentlyContinue
-    $argv = @($Arguments)
-    if (-not $Raw) { $argv = @($herdr, 't3') + $argv }
+    $argv = @($herdr, 't3') + $Extra
+    $env:WT_PICKER_NAME = $Name
     Push-Location $Dir
     try {
       @() | & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repoRoot 'tab-relabel.ps1') @argv 2>&1 | Out-Null
@@ -74,52 +74,61 @@ try {
   }
 
   # The branch is what was picked: the label is just the branch.
-  Invoke-Relabel $repo @('main')
+  Invoke-Relabel $repo 'main'
   Assert-Eq 0 $script:relabelExit 'exit code'
   Assert-Eq 'tab rename t3 main' (Get-HerdrArgs) 'herdr call'
 
   # A shortcut resolved to a branch: keep the shortcut alongside.
   git -C $repo checkout --quiet feat/eager-worktree-focus
-  Invoke-Relabel $repo @('pr:16')
+  Invoke-Relabel $repo 'pr:16'
   Assert-Eq 'tab rename t3 "feat/eager-worktree-focus (pr:16)"' (Get-HerdrArgs) 'herdr call'
+
+  # A name starting with - is a name, not a parameter.
+  Invoke-Relabel $repo '-'
+  Assert-Eq 'tab rename t3 "feat/eager-worktree-focus (-)"' (Get-HerdrArgs) 'herdr call'
 
   # Detached HEAD: nothing to label with, so the placeholder label stays.
   git -C $repo checkout --quiet --detach
-  Invoke-Relabel $repo @('pr:16')
+  Invoke-Relabel $repo 'pr:16'
   Assert-Eq 0 $script:relabelExit 'exit code'
   Assert-Eq '' (Get-HerdrArgs) 'herdr call'
   git -C $repo checkout --quiet main
 
   # Not in a repository at all: likewise.
-  Invoke-Relabel $elsewhere @('feature')
+  Invoke-Relabel $elsewhere 'feature'
   Assert-Eq 0 $script:relabelExit 'exit code'
   Assert-Eq '' (Get-HerdrArgs) 'herdr call'
 
   # Configured tab labels use the same templates and retained PR as workspaces.
   Set-Content -LiteralPath $configFile -Value 'label_preset = "pr-first"'
-  Invoke-Relabel $linked @('https://github.com/o/r/pull/123')
+  # -NoSave labels the tab without remembering the PR for this branch.
+  Invoke-Relabel $linked 'pr:9' @('-NoSave')
+  Assert-Eq 'tab rename t3 "#9 feat/login"' (Get-HerdrArgs) 'herdr call'
+  Invoke-Relabel $linked 'feat/login'
+  Assert-Eq 'tab rename t3 feat/login' (Get-HerdrArgs) 'herdr call'
+  Invoke-Relabel $linked 'https://github.com/o/r/pull/123'
   Assert-Eq 'tab rename t3 "#123 feat/login"' (Get-HerdrArgs) 'herdr call'
-  Invoke-Relabel $linked @('feat/login')
+  Invoke-Relabel $linked 'feat/login'
   Assert-Eq 'tab rename t3 "#123 feat/login"' (Get-HerdrArgs) 'herdr call'
   # herdr is asked for the repository name only when the template uses it.
   if (Test-Path -LiteralPath (Join-Path $stubDir 'herdr.list')) { Fail 'unexpected worktree list call' }
   Set-Content -LiteralPath $configFile -Value "label_pr_format = '{repo}: #{pr_number} {branch}'"
-  Invoke-Relabel $linked @('feat/login')
+  Invoke-Relabel $linked 'feat/login'
   Assert-Eq 'tab rename t3 "repo: #123 feat/login"' (Get-HerdrArgs) 'herdr call'
 
   # The main checkout formats a PR it is handed but keeps no state for it.
-  Invoke-Relabel $repo @('https://github.com/o/r/pull/7')
+  Invoke-Relabel $repo 'https://github.com/o/r/pull/7'
   Assert-Eq 'tab rename t3 "repo: #7 main"' (Get-HerdrArgs) 'herdr call'
-  Invoke-Relabel $repo @('main')
+  Invoke-Relabel $repo 'main'
   Assert-Eq 'tab rename t3 main' (Get-HerdrArgs) 'herdr call'
   if (Test-Path -LiteralPath (Join-Path $repo '.git\herdr-worktrunk-label')) { Fail 'unexpected main checkout label state' }
 
   # Missing arguments are a plugin bug, not a rename to attempt.
-  Invoke-Relabel $repo @($herdr, 't3') -Raw
-  if ($script:relabelExit -eq 0) { Fail 'expected tab-relabel.ps1 to reject missing arguments' }
+  Invoke-Relabel $repo ''
+  if ($script:relabelExit -eq 0) { Fail 'expected tab-relabel.ps1 to reject a missing name' }
   Assert-Eq '' (Get-HerdrArgs) 'herdr call'
 } finally {
-  foreach ($name in 'STUB_DIR', 'HERDR_PLUGIN_CONFIG_DIR') {
+  foreach ($name in 'STUB_DIR', 'WT_PICKER_NAME', 'HERDR_PLUGIN_CONFIG_DIR') {
     Remove-Item "Env:\$name" -ErrorAction SilentlyContinue
   }
   Remove-Item -Recurse -Force -LiteralPath $stubDir, $workDir -ErrorAction SilentlyContinue
