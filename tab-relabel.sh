@@ -39,10 +39,8 @@ if [[ $branch != "$name" && $(pwd -P) == "$(cd -- "$start" 2>/dev/null && pwd -P
   printf '\033[33m%s\033[0m\n' "$hint" >&2
   label=$name
 else
-  worktrunk_prepare_label "$PWD" "$branch" "$name" '' '' "$herdr"
+  worktrunk_prepare_label "$PWD" "$branch" "$name" '' "$herdr"
   label=$WORKTRUNK_LABEL
-  # Tabs are always new; do not replace the workspace's last generated label.
-  WORKTRUNK_MANAGED=false
   worktrunk_save_label "$branch"
 fi
 

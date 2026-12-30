@@ -36,32 +36,17 @@ printf 'label_preset = "default"\n' > "$tmp/config.toml"
 worktrunk_prepare_label "$tmp/checkout" feature/login pr:123 repo
 assert_eq 'feature/login (pr:123)' "$WORKTRUNK_LABEL"
 worktrunk_save_label feature/login
-worktrunk_prepare_label "$tmp/checkout" feature/login feature/login repo 'feature/login (pr:123)'
+worktrunk_prepare_label "$tmp/checkout" feature/login feature/login repo
+assert_eq 123 "$WORKTRUNK_PR"
 assert_eq 'feature/login (pr:123)' "$WORKTRUNK_LABEL"
-assert_eq true "$WORKTRUNK_MANAGED"
 # Keeping the existing PR annotation also works when no preset is configured.
 : > "$tmp/config.toml"
-worktrunk_prepare_label "$tmp/checkout" feature/login feature/login repo 'feature/login (pr:123)'
+worktrunk_prepare_label "$tmp/checkout" feature/login feature/login repo
 assert_eq 'feature/login (pr:123)' "$WORKTRUNK_LABEL"
 printf 'label_preset = "pr-first"\n' > "$tmp/config.toml"
-worktrunk_prepare_label "$tmp/checkout" feature/login pr:123 repo
+worktrunk_prepare_label "$tmp/checkout" feature/login feature/login repo
 assert_eq '#123 feature/login' "$WORKTRUNK_LABEL"
 worktrunk_save_label feature/login
-worktrunk_prepare_label "$tmp/checkout" feature/login feature/login repo '#123 feature/login'
-assert_eq 123 "$WORKTRUNK_PR"
-assert_eq true "$WORKTRUNK_MANAGED"
-assert_eq '#123 feature/login' "$WORKTRUNK_LABEL"
-printf 'label_preset = "pr-only"\n' > "$tmp/config.toml"
-worktrunk_prepare_label "$tmp/checkout" feature/login feature/login repo '#123 feature/login'
-assert_eq true "$WORKTRUNK_MANAGED"
-assert_eq '#123' "$WORKTRUNK_LABEL"
-worktrunk_save_label feature/login
-worktrunk_prepare_label "$tmp/checkout" feature/login feature/login repo 'My manual name'
-assert_eq false "$WORKTRUNK_MANAGED"
-worktrunk_save_label feature/login
-worktrunk_prepare_label "$tmp/checkout" feature/login feature/login repo 'My manual name'
-assert_eq false "$WORKTRUNK_MANAGED"
-assert_eq 123 "$WORKTRUNK_PR"
 worktrunk_prepare_label "$tmp/checkout" different different repo
 assert_eq '' "$WORKTRUNK_PR"
 assert_eq different "$WORKTRUNK_LABEL"

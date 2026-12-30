@@ -307,10 +307,10 @@ worktrunk_label_state_file() {
   printf '%s/herdr-worktrunk-label' "$dir"
 }
 
-# Sets WORKTRUNK_LABEL/PR/STATE. CURRENT is empty for a newly opened UI; '?' means
-# an existing UI whose label could not be read (conservatively leave it alone).
+# Sets WORKTRUNK_LABEL/PR/STATE, recalling the PR saved for BRANCH when NAME does
+# not carry one.
 worktrunk_prepare_label() {
-  local path=$1 branch=$2 name=$3 repo=$4 current=${5:-} herdr=${6:-} line old_branch='' old_pr='' last=''
+  local path=$1 branch=$2 name=$3 repo=$4 herdr=${5:-} line old_branch='' old_pr=''
   WORKTRUNK_STATE=$(worktrunk_label_state_file "$path")
   WORKTRUNK_PR=$(worktrunk_pr_number "$name")
   if [[ -n $WORKTRUNK_STATE ]]; then
@@ -318,28 +318,20 @@ worktrunk_prepare_label() {
       case $line in
         'label.branch '*) old_branch=${line#* } ;;
         'label.pr '*) old_pr=${line#* } ;;
-        'label.generated '*) last=${line#* } ;;
       esac
     done < <(git config --file "$WORKTRUNK_STATE" --get-regexp '^label\.' 2>/dev/null)
     if [[ $old_branch == "$branch" ]]; then
       WORKTRUNK_PR=${WORKTRUNK_PR:-$old_pr}
-    else
-      last=''
     fi
   fi
   WORKTRUNK_LABEL=$(worktrunk_switch_label "$branch" "$name" "$repo" "$WORKTRUNK_PR" "$herdr")
-  WORKTRUNK_MANAGED=true
-  if [[ -n $current && ( -z $last || $current != "$last" ) ]]; then
-    WORKTRUNK_MANAGED=false
-  fi
 }
 
 worktrunk_save_label() {
   [[ -n $WORKTRUNK_STATE ]] || return 0
   if ! {
     git config --file "$WORKTRUNK_STATE" label.branch "$1" &&
-    git config --file "$WORKTRUNK_STATE" label.pr "$WORKTRUNK_PR" &&
-    { [[ $WORKTRUNK_MANAGED != true ]] || git config --file "$WORKTRUNK_STATE" label.generated "$WORKTRUNK_LABEL"; }
+    git config --file "$WORKTRUNK_STATE" label.pr "$WORKTRUNK_PR"
   }; then
     printf '\033[33mWarning:\033[0m could not save worktrunk label metadata\n' >&2
   fi

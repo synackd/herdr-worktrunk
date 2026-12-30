@@ -172,7 +172,8 @@ if [[ -z $root_workspace_id ]]; then
   [[ -n $repo_label ]] && "$herdr" workspace create --cwd "$repo_root" --label "$repo_label" --no-focus >/dev/null
 fi
 
-# Update only linked workspaces still carrying the plugin's last generated label.
+# Label a workspace only when this open creates it. One that is already open keeps
+# its name, whether the plugin or the user chose it.
 # A path that does not resolve (a prunable worktree, say) must match nothing:
 # comparing two failed lookups would treat unrelated checkouts as the same one.
 workspace_id=''
@@ -188,15 +189,9 @@ if [[ -n $wt_real ]]; then
     fi
   done < <(printf '%s' "$source_json" | jq -c '.result.worktrees[]?')
 fi
-current_label=''
-if [[ -n $workspace_id ]]; then
-  current_label=$("$herdr" workspace list 2>/dev/null | jq -r --arg id "$workspace_id" \
-    '.result.workspaces[]? | select(.workspace_id == $id) | .label // empty')
-  current_label=${current_label:-?}
-fi
-worktrunk_prepare_label "$wtpath" "$branch" "$name" "$repo_label" "$current_label"
+worktrunk_prepare_label "$wtpath" "$branch" "$name" "$repo_label"
 label_args=()
-[[ $WORKTRUNK_MANAGED != true ]] || label_args=(--label "$WORKTRUNK_LABEL")
+[[ -n $workspace_id ]] || label_args=(--label "$WORKTRUNK_LABEL")
 # The main checkout is the repository's own workspace: --label would rename it to
 # the branch. Compare canonicalized paths since repo_root and wtpath may resolve
 # symlinks differently (e.g. macOS /tmp).
@@ -204,18 +199,11 @@ if [[ -n $wt_real && $wt_real == "$(cd "$repo_root" 2>/dev/null && pwd -P)" ]]; 
   label_args=()
 fi
 
-# Name the worktree by the label it keeps: a manual one stays in place.
-shown_label=$WORKTRUNK_LABEL
-if [[ $WORKTRUNK_MANAGED != true ]]; then
-  shown_label=$current_label
-  [[ $shown_label != '?' ]] || shown_label=${branch:-$name}
-fi
-
 # Only a worktree worktrunk just created has hook output worth reading; a switch to
 # an existing one opens straight away. Hold before the workspace opens below — it
 # takes the focus with it.
 if [[ $(printf '%s\n' "$result" | jq -r '.action // empty' 2>/dev/null) == created ]]; then
-  worktrunk_hold_pane create "created worktree $shown_label."
+  worktrunk_hold_pane create "created worktree $WORKTRUNK_LABEL."
 fi
 
 # The main checkout keeps no label state, so saving is a no-op there.

@@ -52,11 +52,8 @@ cat > "$stub_dir/herdr" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$STUB_DIR/herdr.log"
 case "${1:-} ${2:-}" in
-  "workspace list")
-    jq -n --arg label "${HERDR_STUB_LABEL:-}" '{result:{workspaces:[{workspace_id:"w2",label:$label}]}}'
-    ;;
   "worktree list")
-    if [[ -n ${HERDR_STUB_LABEL:-} ]]; then
+    if [[ -n ${HERDR_STUB_OPEN:-} ]]; then
       jq -n --arg path "${HERDR_STUB_TREE_PATH:-$WT_STUB_PATH}" --arg root "$REPO_CWD" \
         '{result:{source:{repo_root:$root,repo_name:"repo",source_workspace_id:"w1"},worktrees:[{path:$path,open_workspace_id:"w2"}]}}'
       exit
@@ -305,40 +302,35 @@ assert_contains 'pane run w1V:p5 ' "$(herdr_log)" 'herdr calls'
 run_picker '' 130
 assert_eq '' "$(herdr_log)" 'herdr calls'
 
-# Workspace integration: real Git metadata survives PR -> branch reopening,
-# setting changes apply, manual labels are omitted from the update argv, and the
-# main checkout never receives --label.
+# Workspace integration: a workspace is labeled when it is opened, an open one is
+# left alone, the PR survives closing it and reopening by branch, and the main
+# checkout never receives --label.
 git -C "$work_dir/repo" worktree add -q -b feature/login "$work_dir/linked"
 export WT_STUB_BRANCH=feature/login WT_STUB_PATH="$work_dir/linked"
 printf 'label_preset = "pr-first"\n' > "$config_dir/config.toml"
 run_picker pr:123 1
 assert_contains '--label #123 feature/login' "$(herdr_log)"
-export HERDR_STUB_LABEL='#123 feature/login'
-run_picker feature/login 0
-assert_contains '--label #123 feature/login' "$(herdr_log)"
+# Already open: its name stays, whatever the settings now say.
 printf 'label_preset = "pr-only"\n' > "$config_dir/config.toml"
-run_picker feature/login 0
-assert_contains '--label #123' "$(herdr_log)"
-export HERDR_STUB_LABEL='My manual title'
+export HERDR_STUB_OPEN=1
 run_picker feature/login 0
 refute_contains '--label' "$(herdr_log)"
-# A subsequent open still preserves that manual title and retains PR metadata,
-# and the hold names the worktree by the title it keeps.
-printf 'label_preset = "pr-only"\nhold_on_create = true\n' > "$config_dir/config.toml"
+assert_contains 'worktree open ' "$(herdr_log)"
+# Closed since: picking the branch still knows its PR.
+unset HERDR_STUB_OPEN
 run_picker feature/login 0
-refute_contains '--label' "$(herdr_log)"
-assert_contains 'created worktree My manual title.' "$(pane_out)" 'pane output'
+assert_contains '--label #123 --focus' "$(herdr_log)"
 assert_eq 123 "$(git config --file "$work_dir/repo/.git/worktrees/linked/herdr-worktrunk-label" label.pr)" 'saved PR'
 # Two paths that both fail to resolve are not the same worktree: a deleted
 # checkout's open workspace must not decide this one's label.
-export WT_STUB_PATH="$work_dir/gone-a" HERDR_STUB_TREE_PATH="$work_dir/gone-b"
+export WT_STUB_PATH="$work_dir/gone-a" HERDR_STUB_TREE_PATH="$work_dir/gone-b" HERDR_STUB_OPEN=1
 run_picker feature/login 0
-assert_contains '--label feature/login' "$(herdr_log)"
+assert_contains '--label feature/login ' "$(herdr_log)"
 unset HERDR_STUB_TREE_PATH
 # The main checkout's existing workspace keeps its name, and no state is kept
 # for it.
 : > "$config_dir/config.toml"
-export WT_STUB_PATH="$work_dir/repo" WT_STUB_BRANCH=main HERDR_STUB_LABEL=repo
+export WT_STUB_PATH="$work_dir/repo" WT_STUB_BRANCH=main HERDR_STUB_OPEN=1
 run_picker main 0
 refute_contains '--label' "$(herdr_log)"
 [[ ! -e $work_dir/repo/.git/herdr-worktrunk-label ]] || { echo 'unexpected main checkout label state' >&2; exit 1; }

@@ -267,6 +267,8 @@ if (-not $rootWorkspaceId) {
 function Get-WtCanonicalPath([string]$Path) {
   try { return (Get-Item -LiteralPath $Path -ErrorAction Stop).FullName } catch { return $Path }
 }
+# Label a workspace only when this open creates it. One that is already open keeps
+# its name, whether the plugin or the user chose it.
 $workspaceId = ''
 try {
   $treeList = (ConvertFrom-Json -InputObject $sourceJson).result.worktrees
@@ -277,39 +279,19 @@ try {
     }
   }
 } catch {}
-$currentLabel = ''
-if ($workspaceId) {
-  $currentLabel = '?'
-  try {
-    $workspaces = (ConvertFrom-Json -InputObject (& $herdr workspace list | Out-String)).result.workspaces
-    foreach ($workspace in @($workspaces)) {
-      if ($workspace.workspace_id -ceq $workspaceId -and $workspace.label) {
-        $currentLabel = [string]$workspace.label
-        break
-      }
-    }
-  } catch {}
-}
 $repoLabel = ([string]$source.repo_name) -replace '\.git$', ''
-$labelState = Get-WorktrunkPreparedLabel $wtPath ([string]$resolvedBranch) $name $repoLabel $currentLabel
+$labelState = Get-WorktrunkPreparedLabel $wtPath ([string]$resolvedBranch) $name $repoLabel
 $labelArgs = @()
-if ($labelState.Managed) { $labelArgs = @('--label', (ConvertTo-WorktrunkNativeText $labelState.Label)) }
+if (-not $workspaceId) { $labelArgs = @('--label', (ConvertTo-WorktrunkNativeText $labelState.Label)) }
 if ((ConvertTo-WtComparablePath (Get-WtCanonicalPath $wtPath)) -eq (ConvertTo-WtComparablePath (Get-WtCanonicalPath $repoRoot))) {
   $labelArgs = @()
-}
-
-# Name the worktree by the label it keeps: a manual one stays in place.
-$shownLabel = $labelState.Label
-if (-not $labelState.Managed) {
-  $shownLabel = $currentLabel
-  if ($shownLabel -ceq '?') { $shownLabel = if ($resolvedBranch) { [string]$resolvedBranch } else { $name } }
 }
 
 # Only a worktree worktrunk just created has hook output worth reading; a switch
 # to an existing one opens straight away. Hold before the workspace opens below -
 # it takes the focus with it.
 if ([string]$switchAction -ceq 'created') {
-  Wait-WorktrunkHoldPane 'create' "created worktree $shownLabel."
+  Wait-WorktrunkHoldPane 'create' "created worktree $($labelState.Label)."
 }
 
 # The main checkout keeps no label state, so saving is a no-op there.

@@ -24,11 +24,9 @@ if (-not $Herdr -or -not $TabId -or -not $Name) {
 
 $branch = [string](git branch --show-current 2>$null)
 if (-not $branch) { exit 0 }
-$state = Get-WorktrunkPreparedLabel (Get-WtCurrentPath) $branch $Name '' '' $Herdr
+$state = Get-WorktrunkPreparedLabel (Get-WtCurrentPath) $branch $Name '' $Herdr
 & $Herdr tab rename $TabId (ConvertTo-WorktrunkNativeText $state.Label) | Out-Null
 if ($LASTEXITCODE -eq 0 -and -not $NoSave) {
-  # Every tab is new; keep the workspace's last generated label intact.
-  $state.Managed = $false
   Save-WorktrunkLabel $state $branch
 }
 exit 0

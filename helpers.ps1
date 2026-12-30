@@ -276,10 +276,9 @@ function Get-WorktrunkLabelStateFile([string]$Path) {
 }
 
 function Get-WorktrunkPreparedLabel([string]$Path, [string]$Branch, [string]$Name,
-    [string]$Repo, [string]$Current = '', [string]$Herdr = '') {
+    [string]$Repo, [string]$Herdr = '') {
   $file = Get-WorktrunkLabelStateFile $Path
   $pr = Get-WorktrunkPrNumber $Name
-  $last = ''
   if ($file -and (Test-Path -LiteralPath $file)) {
     $saved = @{}
     foreach ($line in @(git config --file $file --get-regexp '^label\.' 2>$null)) {
@@ -288,13 +287,11 @@ function Get-WorktrunkPreparedLabel([string]$Path, [string]$Branch, [string]$Nam
     }
     if ([string]$saved['label.branch'] -ceq $Branch) {
       if (-not $pr) { $pr = $saved['label.pr'] }
-      $last = $saved['label.generated']
     }
   }
   return [pscustomobject]@{
     File = $file; Pr = [string]$pr
     Label = Get-WorktrunkSwitchLabel $Branch $Name $Repo ([string]$pr) $Herdr
-    Managed = (-not $Current -or ($last -and $Current -ceq $last))
   }
 }
 
@@ -306,8 +303,7 @@ function Save-WorktrunkLabel($State, [string]$Branch) {
   if ($LASTEXITCODE -ne 0) { Write-WtWarning 'could not save worktrunk label metadata'; return }
   git config --file $State.File --unset-all label.pr 2>$null
   if ($State.Pr) { git config --file $State.File label.pr $State.Pr }
-  if ($State.Managed) { git config --file $State.File label.generated (ConvertTo-WorktrunkNativeText $State.Label) }
-  if ($LASTEXITCODE -ne 0 -and ($State.Pr -or $State.Managed)) {
+  if ($LASTEXITCODE -ne 0 -and $State.Pr) {
     Write-WtWarning 'could not save worktrunk label metadata'
   }
 }

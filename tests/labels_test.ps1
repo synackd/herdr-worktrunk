@@ -32,30 +32,16 @@ try {
   $state = Get-WorktrunkPreparedLabel $checkout feature/login pr:123 repo
   Assert-Equal 'feature/login (pr:123)' $state.Label
   Save-WorktrunkLabel $state feature/login
-  $state = Get-WorktrunkPreparedLabel $checkout feature/login feature/login repo 'feature/login (pr:123)'
+  $state = Get-WorktrunkPreparedLabel $checkout feature/login feature/login repo
+  Assert-Equal 123 $state.Pr
   Assert-Equal 'feature/login (pr:123)' $state.Label
-  Assert-Equal $true $state.Managed
   Set-Content -LiteralPath (Join-Path $tmp 'config.toml') -Value ''
-  $state = Get-WorktrunkPreparedLabel $checkout feature/login feature/login repo 'feature/login (pr:123)'
+  $state = Get-WorktrunkPreparedLabel $checkout feature/login feature/login repo
   Assert-Equal 'feature/login (pr:123)' $state.Label
   Set-Content -LiteralPath (Join-Path $tmp 'config.toml') -Value 'label_preset = "pr-first"'
-  $state = Get-WorktrunkPreparedLabel $checkout feature/login pr:123 repo
+  $state = Get-WorktrunkPreparedLabel $checkout feature/login feature/login repo
   Assert-Equal '#123 feature/login' $state.Label
   Save-WorktrunkLabel $state feature/login
-  $state = Get-WorktrunkPreparedLabel $checkout feature/login feature/login repo '#123 feature/login'
-  Assert-Equal 123 $state.Pr
-  Assert-Equal $true $state.Managed
-  Set-Content -LiteralPath (Join-Path $tmp 'config.toml') -Value 'label_preset = "pr-only"'
-  $state = Get-WorktrunkPreparedLabel $checkout feature/login feature/login repo '#123 feature/login'
-  Assert-Equal '#123' $state.Label
-  Assert-Equal $true $state.Managed
-  Save-WorktrunkLabel $state feature/login
-  $state = Get-WorktrunkPreparedLabel $checkout feature/login feature/login repo 'My manual name'
-  Assert-Equal $false $state.Managed
-  Save-WorktrunkLabel $state feature/login
-  $state = Get-WorktrunkPreparedLabel $checkout feature/login feature/login repo 'My manual name'
-  Assert-Equal $false $state.Managed
-  Assert-Equal 123 $state.Pr
   $state = Get-WorktrunkPreparedLabel $checkout different different repo
   Assert-Equal '' $state.Pr
   $state = Get-WorktrunkPreparedLabel $repo main main repo
