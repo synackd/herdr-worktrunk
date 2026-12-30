@@ -40,6 +40,7 @@ try {
     '>> "%STUB_DIR%\herdr.args" echo %*',
     'exit /b 0',
     ':worktreelist',
+    'type nul > "%STUB_DIR%\herdr.list"',
     'echo {"result":{"source":{"repo_name":"repo"}}}',
     'exit /b 0'
   )
@@ -52,7 +53,7 @@ try {
   # -Raw), exposing its exit code.
   $script:relabelExit = 0
   function Invoke-Relabel([string]$Dir, [string[]]$Arguments, [switch]$Raw) {
-    Remove-Item (Join-Path $stubDir 'herdr.args') -ErrorAction SilentlyContinue
+    Remove-Item (Join-Path $stubDir 'herdr.args'), (Join-Path $stubDir 'herdr.list') -ErrorAction SilentlyContinue
     $argv = @($Arguments)
     if (-not $Raw) { $argv = @($herdr, 't3') + $argv }
     Push-Location $Dir
@@ -100,6 +101,8 @@ try {
   Assert-Eq 'tab rename t3 "#123 feat/login"' (Get-HerdrArgs) 'herdr call'
   Invoke-Relabel $linked @('feat/login')
   Assert-Eq 'tab rename t3 "#123 feat/login"' (Get-HerdrArgs) 'herdr call'
+  # herdr is asked for the repository name only when the template uses it.
+  if (Test-Path -LiteralPath (Join-Path $stubDir 'herdr.list')) { Fail 'unexpected worktree list call' }
   Set-Content -LiteralPath $configFile -Value "label_pr_format = '{repo}: #{pr_number} {branch}'"
   Invoke-Relabel $linked @('feat/login')
   Assert-Eq 'tab rename t3 "repo: #123 feat/login"' (Get-HerdrArgs) 'herdr call'

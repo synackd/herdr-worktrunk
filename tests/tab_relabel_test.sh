@@ -11,6 +11,7 @@ trap 'rm -rf "$stub_dir" "$work_dir"' EXIT
 cat > "$stub_dir/herdr" <<'STUB'
 #!/usr/bin/env bash
 if [[ $1 == worktree && $2 == list ]]; then
+  : > "$HERDR_STUB_LOG.list"
   printf '%s\n' '{"result":{"source":{"repo_name":"repo"}}}'
   exit
 fi
@@ -35,6 +36,7 @@ mkdir -p "$elsewhere"
 run_relabel() {   # DIR NAME START
   local dir=$1 name=$2 start=$3
   : > "$HERDR_STUB_LOG"
+  rm -f "$HERDR_STUB_LOG.list"
   relabel_status=0
   relabel_stderr=$(cd "$dir" && bash "$repo_root/tab-relabel.sh" "$stub_dir/herdr" w1V:t3 "$name" "$start" 2>&1 >/dev/null) \
     || relabel_status=$?
@@ -109,6 +111,8 @@ run_relabel "$linked" https://github.com/o/r/pull/123 "$elsewhere"
 assert_eq 'tab rename w1V:t3 #123 feat/login' "$(cat "$HERDR_STUB_LOG")" 'herdr call'
 run_relabel "$linked" feat/login "$elsewhere"
 assert_eq 'tab rename w1V:t3 #123 feat/login' "$(cat "$HERDR_STUB_LOG")" 'herdr call'
+# herdr is asked for the repository name only when the template uses it.
+[[ ! -e $HERDR_STUB_LOG.list ]] || { echo 'unexpected worktree list call' >&2; exit 1; }
 printf "label_pr_format = '{repo}: #{pr_number} {branch}'\n" > "$HERDR_PLUGIN_CONFIG_DIR/config.toml"
 run_relabel "$linked" feat/login "$elsewhere"
 assert_eq 'tab rename w1V:t3 repo: #123 feat/login' "$(cat "$HERDR_STUB_LOG")" 'herdr call'

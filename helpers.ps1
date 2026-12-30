@@ -200,7 +200,17 @@ function Get-WorktrunkDefaultLabel([string]$Branch, [string]$Name) {
   return "$Branch ($Name)"
 }
 
-function Get-WorktrunkSwitchLabel([string]$Branch, [string]$Name, [string]$Repo = '', [string]$Pr = '') {
+# The display name of the repository around the current directory.
+function Get-WorktrunkRepoLabel([string]$Herdr) {
+  try {
+    $source = (ConvertFrom-Json -InputObject (& $Herdr worktree list --cwd (Get-WtCurrentPath) --json 2>$null | Out-String)).result.source
+    return ([string]$source.repo_name) -replace '\.git$', ''
+  } catch { return '' }
+}
+
+# With Repo empty, Herdr is asked for it, but only if the template uses {repo}.
+function Get-WorktrunkSwitchLabel([string]$Branch, [string]$Name, [string]$Repo = '', [string]$Pr = '',
+    [string]$Herdr = '') {
   if (-not $Pr) { $Pr = Get-WorktrunkPrNumber $Name }
   $preset = 'default'
   $presetConfigured = Test-WorktrunkConfigKey 'label_preset'
@@ -234,6 +244,7 @@ function Get-WorktrunkSwitchLabel([string]$Branch, [string]$Name, [string]$Repo 
     # The PR presets have no MR form; keep the identifier rather than drop it.
     return Get-WorktrunkDefaultLabel $Branch $Name
   }
+  if (-not $Repo -and $Herdr -and $format.Contains('{repo}')) { $Repo = Get-WorktrunkRepoLabel $Herdr }
   $values = @{ branch = $Branch; selection = $Name; repo = $Repo }
   if ($Pr) { $values['pr_number'] = $Pr }
   $remaining = $format -creplace '\{(branch|selection|repo)\}', ''
@@ -265,7 +276,7 @@ function Get-WorktrunkLabelStateFile([string]$Path) {
 }
 
 function Get-WorktrunkPreparedLabel([string]$Path, [string]$Branch, [string]$Name,
-    [string]$Repo, [string]$Current = '') {
+    [string]$Repo, [string]$Current = '', [string]$Herdr = '') {
   $file = Get-WorktrunkLabelStateFile $Path
   $pr = Get-WorktrunkPrNumber $Name
   $last = ''
@@ -282,7 +293,7 @@ function Get-WorktrunkPreparedLabel([string]$Path, [string]$Branch, [string]$Nam
   }
   return [pscustomobject]@{
     File = $file; Pr = [string]$pr
-    Label = Get-WorktrunkSwitchLabel $Branch $Name $Repo ([string]$pr)
+    Label = Get-WorktrunkSwitchLabel $Branch $Name $Repo ([string]$pr) $Herdr
     Managed = (-not $Current -or ($last -and $Current -ceq $last))
   }
 }

@@ -214,9 +214,17 @@ worktrunk_is_merge_request() {
   [[ $1 =~ ^mr:[0-9]+$ || $1 =~ ^https?://[^/]+/.+/-/merge_requests/[0-9]+([/#?].*)?$ ]]
 }
 
+# Print the display name of the repository around the current directory.
+worktrunk_repo_label() {
+  local repo
+  repo=$("$1" worktree list --cwd "$PWD" --json 2>/dev/null | jq -r '.result.source.repo_name // empty')
+  printf '%s\n' "${repo%.git}"
+}
+
 # Single-pass substitution: placeholder-like text in a value is never expanded.
+# With REPO empty, HERDR is asked for it, but only if the template uses {repo}.
 worktrunk_switch_label() {
-  local branch=$1 name=$2 repo=${3:-} pr=${4:-} preset=default format='' key rest label=''
+  local branch=$1 name=$2 repo=${3:-} pr=${4:-} herdr=${5:-} preset=default format='' key rest label=''
   local line preset_configured=false template='' template_configured=false
   [[ -n $pr ]] || pr=$(worktrunk_pr_number "$name")
   key=label_format
@@ -259,6 +267,9 @@ worktrunk_switch_label() {
     worktrunk_default_label "$branch" "$name"
     return
   fi
+  if [[ -z $repo && -n $herdr && $format == *'{repo}'* ]]; then
+    repo=$(worktrunk_repo_label "$herdr")
+  fi
   rest=$format
   while [[ -n $rest ]]; do
     case $rest in
@@ -299,7 +310,7 @@ worktrunk_label_state_file() {
 # Sets WORKTRUNK_LABEL/PR/STATE. CURRENT is empty for a newly opened UI; '?' means
 # an existing UI whose label could not be read (conservatively leave it alone).
 worktrunk_prepare_label() {
-  local path=$1 branch=$2 name=$3 repo=$4 current=${5:-} line old_branch='' old_pr='' last=''
+  local path=$1 branch=$2 name=$3 repo=$4 current=${5:-} herdr=${6:-} line old_branch='' old_pr='' last=''
   WORKTRUNK_STATE=$(worktrunk_label_state_file "$path")
   WORKTRUNK_PR=$(worktrunk_pr_number "$name")
   if [[ -n $WORKTRUNK_STATE ]]; then
@@ -316,7 +327,7 @@ worktrunk_prepare_label() {
       last=''
     fi
   fi
-  WORKTRUNK_LABEL=$(worktrunk_switch_label "$branch" "$name" "$repo" "$WORKTRUNK_PR")
+  WORKTRUNK_LABEL=$(worktrunk_switch_label "$branch" "$name" "$repo" "$WORKTRUNK_PR" "$herdr")
   WORKTRUNK_MANAGED=true
   if [[ -n $current && ( -z $last || $current != "$last" ) ]]; then
     WORKTRUNK_MANAGED=false

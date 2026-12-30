@@ -19,12 +19,7 @@ if (-not $Herdr -or -not $TabId -or -not $Name) {
 
 $branch = [string](git branch --show-current 2>$null)
 if (-not $branch) { exit 0 }
-$repo = ''
-try {
-  $source = (ConvertFrom-Json -InputObject (& $Herdr worktree list --cwd (Get-WtCurrentPath) --json 2>$null | Out-String)).result.source
-  $repo = ([string]$source.repo_name) -replace '\.git$', ''
-} catch {}
-$state = Get-WorktrunkPreparedLabel (Get-WtCurrentPath) $branch $Name $repo
+$state = Get-WorktrunkPreparedLabel (Get-WtCurrentPath) $branch $Name '' '' $Herdr
 & $Herdr tab rename $TabId (ConvertTo-WorktrunkNativeText $state.Label) | Out-Null
 if ($LASTEXITCODE -eq 0) {
   # Every tab is new; keep the workspace's last generated label intact.
