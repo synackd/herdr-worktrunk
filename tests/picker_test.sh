@@ -57,7 +57,7 @@ case "${1:-} ${2:-}" in
     ;;
   "worktree list")
     if [[ -n ${HERDR_STUB_LABEL:-} ]]; then
-      jq -n --arg path "$WT_STUB_PATH" --arg root "$REPO_CWD" \
+      jq -n --arg path "${HERDR_STUB_TREE_PATH:-$WT_STUB_PATH}" --arg root "$REPO_CWD" \
         '{result:{source:{repo_root:$root,repo_name:"repo",source_workspace_id:"w1"},worktrees:[{path:$path,open_workspace_id:"w2"}]}}'
       exit
     fi
@@ -329,6 +329,12 @@ run_picker feature/login 0
 refute_contains '--label' "$(herdr_log)"
 assert_contains 'created worktree My manual title.' "$(pane_out)" 'pane output'
 assert_eq 123 "$(git config --file "$work_dir/repo/.git/worktrees/linked/herdr-worktrunk-label" label.pr)" 'saved PR'
+# Two paths that both fail to resolve are not the same worktree: a deleted
+# checkout's open workspace must not decide this one's label.
+export WT_STUB_PATH="$work_dir/gone-a" HERDR_STUB_TREE_PATH="$work_dir/gone-b"
+run_picker feature/login 0
+assert_contains '--label feature/login' "$(herdr_log)"
+unset HERDR_STUB_TREE_PATH
 # The main checkout's existing workspace keeps its name, and no state is kept
 # for it.
 : > "$config_dir/config.toml"

@@ -173,14 +173,21 @@ if [[ -z $root_workspace_id ]]; then
 fi
 
 # Update only linked workspaces still carrying the plugin's last generated label.
+# A path that does not resolve (a prunable worktree, say) must match nothing:
+# comparing two failed lookups would treat unrelated checkouts as the same one.
 workspace_id=''
-while IFS= read -r tree; do
-  tree_path=$(printf '%s' "$tree" | jq -r '.path // empty')
-  if [[ -n $tree_path && "$(cd "$tree_path" 2>/dev/null && pwd -P)" == "$(cd "$wtpath" 2>/dev/null && pwd -P)" ]]; then
-    workspace_id=$(printf '%s' "$tree" | jq -r '.open_workspace_id // empty')
-    break
-  fi
-done < <(printf '%s' "$source_json" | jq -c '.result.worktrees[]?')
+wt_real=$(cd "$wtpath" 2>/dev/null && pwd -P)
+if [[ -n $wt_real ]]; then
+  while IFS= read -r tree; do
+    tree_path=$(printf '%s' "$tree" | jq -r '.path // empty')
+    [[ -n $tree_path ]] || continue
+    tree_real=$(cd "$tree_path" 2>/dev/null && pwd -P)
+    if [[ -n $tree_real && $tree_real == "$wt_real" ]]; then
+      workspace_id=$(printf '%s' "$tree" | jq -r '.open_workspace_id // empty')
+      break
+    fi
+  done < <(printf '%s' "$source_json" | jq -c '.result.worktrees[]?')
+fi
 current_label=''
 if [[ -n $workspace_id ]]; then
   current_label=$("$herdr" workspace list 2>/dev/null | jq -r --arg id "$workspace_id" \
@@ -193,7 +200,7 @@ label_args=()
 # The main checkout is the repository's own workspace: --label would rename it to
 # the branch. Compare canonicalized paths since repo_root and wtpath may resolve
 # symlinks differently (e.g. macOS /tmp).
-if [[ "$(cd "$wtpath" 2>/dev/null && pwd -P)" == "$(cd "$repo_root" 2>/dev/null && pwd -P)" ]]; then
+if [[ -n $wt_real && $wt_real == "$(cd "$repo_root" 2>/dev/null && pwd -P)" ]]; then
   label_args=()
 fi
 
