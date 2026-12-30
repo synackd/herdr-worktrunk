@@ -2,8 +2,11 @@
 set -euo pipefail
 
 repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+# shellcheck source=../config.sh
+source "$repo_root/config.sh"
 # shellcheck source=../helpers.sh
 source "$repo_root/helpers.sh"
+unset HERDR_PLUGIN_CONFIG_DIR
 
 assert_eq() {
   local expected=$1 actual=$2 what=${3:-value}

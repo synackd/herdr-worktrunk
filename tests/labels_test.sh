@@ -23,6 +23,11 @@ while IFS= read -r item; do
   fi
 done < <(jq -c '.[]' "$root/tests/label_cases.json")
 
+# One pass reports every label key that is present: the last occurrence wins, a
+# malformed value reads as empty, and absent or longer keys are left out.
+printf '\357\273\277label_preset = "pr-only"\r\nlabel_preset = "pr-first"\r\nlabel_format = "\\q"\r\nlabel_format_x = "no"\r\n' > "$tmp/config.toml"
+assert_eq $'label_preset=pr-first\nlabel_format=' "$(worktrunk_label_config)"
+
 # State lives in each linked worktree's git directory, not the main checkout.
 git init -q --initial-branch=main "$tmp/repo"
 git -C "$tmp/repo" -c commit.gpgsign=false -c user.email=t@example.com -c user.name=test commit -q --allow-empty -m init

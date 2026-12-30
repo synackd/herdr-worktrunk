@@ -270,10 +270,14 @@ function Get-WorktrunkPreparedLabel([string]$Path, [string]$Branch, [string]$Nam
   $pr = Get-WorktrunkPrNumber $Name
   $last = ''
   if ($file -and (Test-Path -LiteralPath $file)) {
-    $oldBranch = git config --file $file --get label.branch 2>$null
-    if ($oldBranch -ceq $Branch) {
-      if (-not $pr) { $pr = git config --file $file --get label.pr 2>$null }
-      $last = git config --file $file --get label.generated 2>$null
+    $saved = @{}
+    foreach ($line in @(git config --file $file --get-regexp '^label\.' 2>$null)) {
+      $key, $value = ([string]$line) -split ' ', 2
+      $saved[$key] = [string]$value
+    }
+    if ([string]$saved['label.branch'] -ceq $Branch) {
+      if (-not $pr) { $pr = $saved['label.pr'] }
+      $last = $saved['label.generated']
     }
   }
   return [pscustomobject]@{

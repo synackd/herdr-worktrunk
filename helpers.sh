@@ -216,14 +216,17 @@ worktrunk_is_merge_request() {
 
 # Single-pass substitution: placeholder-like text in a value is never expanded.
 worktrunk_switch_label() {
-  local branch=$1 name=$2 repo=${3:-} pr=${4:-} preset=default format='' key rest label='' preset_configured=false
+  local branch=$1 name=$2 repo=${3:-} pr=${4:-} preset=default format='' key rest label=''
+  local line preset_configured=false template='' template_configured=false
   [[ -n $pr ]] || pr=$(worktrunk_pr_number "$name")
-  if declare -F worktrunk_config_value >/dev/null; then
-    if worktrunk_config_has label_preset; then
-      preset_configured=true
-      preset=$(worktrunk_label_config_value label_preset)
-    fi
-  fi
+  key=label_format
+  [[ -z $pr ]] || key=label_pr_format
+  while IFS= read -r line; do
+    case $line in
+      label_preset=*) preset_configured=true preset=${line#*=} ;;
+      "$key="*) template_configured=true template=${line#*=} ;;
+    esac
+  done < <(worktrunk_label_config)
   case $preset in
     default) ;;
     pr-first|branch-first|branch-only|pr-only)
@@ -238,10 +241,8 @@ worktrunk_switch_label() {
     *) printf '\033[33mWarning:\033[0m invalid label_preset %q; using current naming behavior\n' "$preset" >&2
        worktrunk_default_label "$branch" "$name"; return ;;
   esac
-  key=label_format
-  [[ -z $pr ]] || key=label_pr_format
-  if declare -F worktrunk_config_has >/dev/null && worktrunk_config_has "$key"; then
-    format=$(worktrunk_label_config_value "$key")
+  if [[ $template_configured == true ]]; then
+    format=$template
     if [[ -z ${format//[[:space:]]/} ]]; then
       printf '\033[33mWarning:\033[0m invalid or empty %s; using current naming behavior\n' "$key" >&2
       worktrunk_default_label "$branch" "$name"; return
@@ -298,14 +299,21 @@ worktrunk_label_state_file() {
 # Sets WORKTRUNK_LABEL/PR/STATE. CURRENT is empty for a newly opened UI; '?' means
 # an existing UI whose label could not be read (conservatively leave it alone).
 worktrunk_prepare_label() {
-  local path=$1 branch=$2 name=$3 repo=$4 current=${5:-} old_branch='' last=''
+  local path=$1 branch=$2 name=$3 repo=$4 current=${5:-} line old_branch='' old_pr='' last=''
   WORKTRUNK_STATE=$(worktrunk_label_state_file "$path")
   WORKTRUNK_PR=$(worktrunk_pr_number "$name")
   if [[ -n $WORKTRUNK_STATE ]]; then
-    old_branch=$(git config --file "$WORKTRUNK_STATE" --get label.branch 2>/dev/null || true)
+    while IFS= read -r line; do
+      case $line in
+        'label.branch '*) old_branch=${line#* } ;;
+        'label.pr '*) old_pr=${line#* } ;;
+        'label.generated '*) last=${line#* } ;;
+      esac
+    done < <(git config --file "$WORKTRUNK_STATE" --get-regexp '^label\.' 2>/dev/null)
     if [[ $old_branch == "$branch" ]]; then
-      [[ -n $WORKTRUNK_PR ]] || WORKTRUNK_PR=$(git config --file "$WORKTRUNK_STATE" --get label.pr 2>/dev/null || true)
-      last=$(git config --file "$WORKTRUNK_STATE" --get label.generated 2>/dev/null || true)
+      WORKTRUNK_PR=${WORKTRUNK_PR:-$old_pr}
+    else
+      last=''
     fi
   fi
   WORKTRUNK_LABEL=$(worktrunk_switch_label "$branch" "$name" "$repo" "$WORKTRUNK_PR")

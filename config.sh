@@ -1,18 +1,17 @@
 #!/usr/bin/env bash
 
+# Print the path of the plugin's managed config.toml; fail when there is none.
+worktrunk_config_file() {
+  [[ -n ${HERDR_PLUGIN_CONFIG_DIR:-} && -f $HERDR_PLUGIN_CONFIG_DIR/config.toml ]] || return 1
+  printf '%s\n' "$HERDR_PLUGIN_CONFIG_DIR/config.toml"
+}
+
 # Print the configured worktree presentation mode. Native workspace mode is the
 # default; set open_mode = "tab" to keep the original tab-based behavior.
 worktrunk_config_value() {
   local key=$1 config_file bom=$'\357\273\277'
 
-  if [[ -z ${HERDR_PLUGIN_CONFIG_DIR:-} ]]; then
-    return
-  fi
-
-  config_file="$HERDR_PLUGIN_CONFIG_DIR/config.toml"
-  if [[ ! -f $config_file ]]; then
-    return
-  fi
+  config_file=$(worktrunk_config_file) || return 0
 
   # Accept double-quoted strings (open_mode = "tab"), single-quoted TOML literals
   # (open_mode = 'tab') and bare scalars (show_remote_branches = false), each
@@ -201,18 +200,14 @@ worktrunk_merge_flags() {
   done
 }
 
-# Presence is separate from value: an explicitly empty template is invalid.
-worktrunk_config_has() {
-  [[ -n ${HERDR_PLUGIN_CONFIG_DIR:-} && -f $HERDR_PLUGIN_CONFIG_DIR/config.toml ]] || return 1
-  LC_ALL=C sed $'1s/^\357\273\277//' "$HERDR_PLUGIN_CONFIG_DIR/config.toml" \
-    | LC_ALL=C grep -Eq "^[[:space:]]*$1[[:space:]]*="
-}
-
-# Labels accept TOML basic-string escapes as well as literal strings. Keep this
-# separate from the legacy scalar reader so other settings retain their behavior.
-worktrunk_label_config_value() {
-  local parser
-  [[ -n ${HERDR_PLUGIN_CONFIG_DIR:-} && -f $HERDR_PLUGIN_CONFIG_DIR/config.toml ]] || return 0
+# Print KEY=VALUE for each label setting present in config.toml, in one jq pass.
+# VALUE is empty when the setting is empty or malformed, so callers can tell that
+# from an absent key. Labels accept TOML basic-string escapes as well as literal
+# strings. Keep this separate from the legacy scalar reader so other settings
+# retain their behavior.
+worktrunk_label_config() {
+  local config_file parser
+  config_file=$(worktrunk_config_file) || return 0
   parser=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/label-config.jq
-  jq -Rrs --arg key "$1" -f "$parser" "$HERDR_PLUGIN_CONFIG_DIR/config.toml"
+  jq -Rrs -f "$parser" "$config_file"
 }

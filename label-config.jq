@@ -1,6 +1,6 @@
-# Decode one single-line TOML setting. Keep literal strings literal and decode
-# basic-string escapes without evaluating any shell syntax. Return an empty
-# value on malformed input so the label formatter can warn and fall back.
+# Print KEY=VALUE for each label setting present. Keep literal strings literal
+# and decode basic-string escapes without evaluating any shell syntax. Print an
+# empty value on malformed input so the label formatter can warn and fall back.
 def hex_number:
   ascii_downcase | explode
   | reduce .[] as $digit (0;
@@ -18,11 +18,8 @@ def basic_string:
         else . end
       ) | join("")
     end;
-try (
-  split("\n")
-  | map(sub("^\uFEFF"; "") | select(test("^\\s*" + $key + "\\s*=")))
-  | last // ""
-  | sub("^\\s*" + $key + "\\s*=\\s*"; "")
+def setting($key): try (
+  sub("^\\s*" + $key + "\\s*=\\s*"; "")
   | capture("^(?<value>\"(?:[^\"\\\\]|\\\\.)*\"|'[^']*'|[^\\s#\"']+)\\s*(?:#.*)?$").value
   | if startswith("\"") then basic_string
     elif startswith("'") then .[1:-1]
@@ -31,4 +28,9 @@ try (
   # Tab is the one TOML also allows unescaped.
   | if explode | any((. < 32 and . != 9) or . == 127)
     then error("control character") else . end
-) catch ""
+) catch "";
+(split("\n") | map(sub("^\uFEFF"; ""))) as $lines
+| ("label_preset", "label_format", "label_pr_format") as $key
+| [$lines[] | select(test("^\\s*" + $key + "\\s*="))]
+| select(length > 0)
+| $key + "=" + ((last | setting($key)) // "")
