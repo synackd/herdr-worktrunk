@@ -122,8 +122,9 @@ otherwise. An omitted template inherits its preset. Placeholders are
 `{branch}` (resolved local branch), `{repo}` (repository display name),
 `{selection}` (the current picker input), and `{pr_number}` (PR template only).
 Text is substituted once, without shell evaluation. Unknown or malformed
-placeholders, invalid presets, and empty or whitespace-only labels warn and
-fall back to the original selection-based behavior. Braces are reserved for
+placeholders, invalid presets, and empty or whitespace-only templates warn and
+fall back to the original selection-based behavior. A valid template that renders
+blank, such as `{branch}` on a detached HEAD, falls back without a warning. Braces are reserved for
 placeholders. As with the other settings, strings can use double quotes or
 single-quoted TOML literals. Double-quoted label strings decode TOML escapes
 such as `\"`, `\\`, `\u2603`, and `\U0001F680`; literal strings keep backslashes

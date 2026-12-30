@@ -214,6 +214,10 @@ function Get-WorktrunkSwitchLabel([string]$Branch, [string]$Name, [string]$Repo 
   if ($Pr) { $key = 'label_pr_format' }
   if (Test-WorktrunkConfigKey $key) {
     $format = Get-WorktrunkLabelConfigValue $key
+    if (-not $format.Trim()) {
+      Write-WtWarning "invalid or empty $key; using current naming behavior"
+      return Get-WorktrunkDefaultLabel $Branch $Name
+    }
   } elseif ($preset -ceq 'default') {
     if ($Pr -and ($presetConfigured -or $Name -ceq $Branch)) {
       return Get-WorktrunkDefaultLabel $Branch ('pr:' + $Pr)
@@ -229,10 +233,12 @@ function Get-WorktrunkSwitchLabel([string]$Branch, [string]$Name, [string]$Repo 
     param($m)
     return [string]$values[$m.Groups[1].Value]
   })
-  if ($invalid -or -not $label.Trim()) {
-    Write-WtWarning "invalid placeholders or empty label in $key; using current naming behavior"
+  if ($invalid) {
+    Write-WtWarning "invalid placeholders in $key; using current naming behavior"
     return Get-WorktrunkDefaultLabel $Branch $Name
   }
+  # A valid template can still render blank, e.g. {branch} on a detached HEAD.
+  if (-not $label.Trim()) { return Get-WorktrunkDefaultLabel $Branch $Name }
   return $label
 }
 

@@ -301,7 +301,7 @@
     "selection": "pr:123",
     "pr": "",
     "expected": "pr:123",
-    "warning": true,
+    "warning": false,
     "config": {
       "label_format": "{branch}",
       "label_pr_format": "{branch}"
@@ -607,5 +607,38 @@
     "warning": false,
     "config": {},
     "config_raw": "label_preset = \"default\""
+  },
+  {
+    "branch": "",
+    "repo": "my repo",
+    "selection": "^",
+    "pr": "",
+    "expected": "^",
+    "warning": false,
+    "config": {
+      "label_preset": "branch-only"
+    }
+  },
+  {
+    "branch": "",
+    "repo": "my repo",
+    "selection": "^",
+    "pr": "",
+    "expected": "^",
+    "warning": false,
+    "config": {
+      "label_format": "{branch}"
+    }
+  },
+  {
+    "branch": "",
+    "repo": "my repo",
+    "selection": "^",
+    "pr": "",
+    "expected": "^",
+    "warning": true,
+    "config": {
+      "label_format": "{branch} {nope}"
+    }
   }
 ]

@@ -236,7 +236,7 @@ worktrunk_switch_label() {
   [[ -z $pr ]] || key=label_pr_format
   if declare -F worktrunk_config_has >/dev/null && worktrunk_config_has "$key"; then
     format=$(worktrunk_label_config_value "$key")
-    if [[ -z $format ]]; then
+    if [[ -z ${format//[[:space:]]/} ]]; then
       printf '\033[33mWarning:\033[0m invalid or empty %s; using current naming behavior\n' "$key" >&2
       worktrunk_default_label "$branch" "$name"; return
     fi
@@ -261,8 +261,11 @@ worktrunk_switch_label() {
       *) label+=${rest:0:1}; rest=${rest:1} ;;
     esac
   done
-  if [[ -n $rest || -z ${label//[[:space:]]/} ]]; then
-    printf '\033[33mWarning:\033[0m invalid placeholders or empty label in %s; using current naming behavior\n' "$key" >&2
+  if [[ -n $rest ]]; then
+    printf '\033[33mWarning:\033[0m invalid placeholders in %s; using current naming behavior\n' "$key" >&2
+    worktrunk_default_label "$branch" "$name"
+  elif [[ -z ${label//[[:space:]]/} ]]; then
+    # A valid template can still render blank, e.g. {branch} on a detached HEAD.
     worktrunk_default_label "$branch" "$name"
   else
     printf '%s\n' "$label"
